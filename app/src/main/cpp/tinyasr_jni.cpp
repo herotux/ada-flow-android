@@ -13,6 +13,7 @@
 static tinyasr_models* g_models = nullptr;
 static TinylidModel* g_lid = nullptr;
 static std::mutex g_mutex;
+static std::string g_last_error = "موتور هنوز راه‌اندازی نشده است.";
 
 static std::string toString(JNIEnv* env, jstring value) {
     if (!value) return {};
@@ -32,6 +33,7 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_app_adaflow_TinyAsrNative_nativeInitialize(JNIEnv* env, jobject, jstring modelPath, jstring vadPath, jstring lidPath) {
     std::lock_guard<std::mutex> lock(g_mutex);
     if (g_models && g_lid) return JNI_TRUE;
+    g_last_error.clear();
 
     const std::string model = toString(env, modelPath);
     const std::string vad = toString(env, vadPath);
@@ -40,19 +42,22 @@ Java_app_adaflow_TinyAsrNative_nativeInitialize(JNIEnv* env, jobject, jstring mo
 
     g_models = tinyasr_load_file(model.c_str(), vad.c_str(), error, sizeof(error));
     if (!g_models) {
-        LOGE("tinyasr_load_file failed: %s", error);
+        g_last_error = std::string("بارگذاری فایل مدل ASR ناموفق بود: ") + (error[0] ? error : "علت نامشخص");
+        LOGE("%s", g_last_error.c_str());
         return JNI_FALSE;
     }
     const auto lidBytes = readBytes(lid);
     const auto vadBytes = readBytes(vad);
     if (lidBytes.empty() || vadBytes.empty()) {
-        LOGE("Could not read language-ID or VAD model");
+        g_last_error = "فایل مدل تشخیص زبان یا VAD قابل خواندن نیست.";
+        LOGE("%s", g_last_error.c_str());
         tinyasr_free(g_models); g_models = nullptr;
         return JNI_FALSE;
     }
     g_lid = tinylid_load(lidBytes.data(), lidBytes.size());
     if (!g_lid || tinylid_set_vad(g_lid, vadBytes.data(), vadBytes.size()) != 0) {
-        LOGE("tinylid model initialization failed");
+        g_last_error = "راه‌اندازی مدل تشخیص زبان یا VAD ناموفق بود.";
+        LOGE("%s", g_last_error.c_str());
         if (g_lid) tinylid_free(g_lid);
         g_lid = nullptr;
         tinyasr_free(g_models); g_models = nullptr;
@@ -61,6 +66,12 @@ Java_app_adaflow_TinyAsrNative_nativeInitialize(JNIEnv* env, jobject, jstring mo
     tinyasr_set_threads(g_models, 2);
     tinylid_set_threads(g_lid, 2);
     return JNI_TRUE;
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_app_adaflow_TinyAsrNative_nativeGetLastError(JNIEnv* env, jobject) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return env->NewStringUTF(g_last_error.c_str());
 }
 
 extern "C" JNIEXPORT jstring JNICALL
