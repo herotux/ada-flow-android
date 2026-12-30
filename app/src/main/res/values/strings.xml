@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ada Flow</string>
+    <string name="accessibility_description">درج متن تشخیص‌داده‌شده در فیلد فعال</string>
+</resources>
