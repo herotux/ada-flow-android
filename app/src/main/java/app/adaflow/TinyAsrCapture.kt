@@ -7,7 +7,6 @@ import android.media.MediaRecorder
 import android.os.Handler
 import android.os.Looper
 import org.json.JSONArray
-import java.io.File
 import kotlin.concurrent.thread
 
 class TinyAsrCapture(
@@ -22,7 +21,7 @@ class TinyAsrCapture(
     @Volatile private var recorder: AudioRecord? = null
     private var worker: Thread? = null
 
-    private fun ui(block: () -> Unit) = main.post(block)
+    private fun ui(block: () -> Unit) { main.post(block) }
 
     fun start(language: String) {
         if (running) return
@@ -42,9 +41,7 @@ class TinyAsrCapture(
         }
         running = true
         ui { onStatus("آماده‌سازی میکروفون…") }
-        worker = thread(name = "AdaFlow-TinyASR", priority = Thread.MAX_PRIORITY) {
-            runRecognition(language)
-        }
+        worker = thread(name = "AdaFlow-TinyASR", priority = Thread.MAX_PRIORITY) { runRecognition(language) }
     }
 
     fun stop() {
@@ -58,14 +55,10 @@ class TinyAsrCapture(
         val parser = EventParser()
         var audio: AudioRecord? = null
         try {
-            val minBuffer = AudioRecord.getMinBufferSize(
-                SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
-            ).coerceAtLeast(4096)
+            val minBuffer = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(4096)
             audio = AudioRecord(
-                MediaRecorder.AudioSource.VOICE_RECOGNITION,
-                SAMPLE_RATE,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
+                MediaRecorder.AudioSource.VOICE_RECOGNITION, SAMPLE_RATE,
+                AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
                 maxOf(minBuffer * 2, 8192)
             )
             if (audio.state != AudioRecord.STATE_INITIALIZED) error("میکروفون قابل راه‌اندازی نیست.")
@@ -75,11 +68,7 @@ class TinyAsrCapture(
             val shorts = ShortArray(CHUNK_SAMPLES)
             val preRoll = FloatArray(AUTO_DETECT_SAMPLES)
             var preCount = 0
-            var selectedLanguage = when (preferredLanguage) {
-                "fa" -> "fa"
-                "en" -> "en"
-                else -> ""
-            }
+            var selectedLanguage = when (preferredLanguage) { "fa" -> "fa"; "en" -> "en"; else -> "" }
             if (selectedLanguage.isNotEmpty()) {
                 session = TinyAsrNative.nativeCreateSession(selectedLanguage)
                 if (session == 0L) error("ساخت نشست تشخیص گفتار ناموفق بود.")
@@ -98,38 +87,29 @@ class TinyAsrCapture(
                     System.arraycopy(chunk, 0, preRoll, preCount, copy)
                     preCount += copy
                     if (preCount >= preRoll.size) {
-                        selectedLanguage = TinyAsrNative.nativeDetectLanguage(preRoll)
-                        if (selectedLanguage != "en" && selectedLanguage != "fa") selectedLanguage = "fa"
+                        selectedLanguage = detect(preRoll)
                         session = TinyAsrNative.nativeCreateSession(selectedLanguage)
                         if (session == 0L) error("ساخت نشست تشخیص گفتار ناموفق بود.")
                         ui { onStatus(if (selectedLanguage == "fa") "فارسی تشخیص داده شد؛ در حال شنیدن…" else "English detected; listening…") }
-                        val events = TinyAsrNative.nativePush(session, preRoll)
-                        parser.consume(events)
+                        parser.consume(TinyAsrNative.nativePush(session, preRoll))
                         ui { onPartial(parser.text()) }
                     }
                 } else {
-                    val events = TinyAsrNative.nativePush(session, chunk)
-                    parser.consume(events)
+                    parser.consume(TinyAsrNative.nativePush(session, chunk))
                     val current = parser.text()
                     if (current.isNotBlank()) ui { onPartial(current) }
                 }
             }
 
             if (session == 0L && preCount > 0) {
-                selectedLanguage = if (preferredLanguage == "en") "en" else "fa"
+                selectedLanguage = if (preferredLanguage == "en") "en" else if (preferredLanguage == "fa") "fa" else detect(preRoll.copyOf(preCount))
                 session = TinyAsrNative.nativeCreateSession(selectedLanguage)
-                if (session != 0L) {
-                    val first = preRoll.copyOf(preCount)
-                    parser.consume(TinyAsrNative.nativePush(session, first))
-                }
+                if (session != 0L) parser.consume(TinyAsrNative.nativePush(session, preRoll.copyOf(preCount)))
             }
             if (session != 0L) {
                 parser.consume(TinyAsrNative.nativeFinish(session))
                 val finalText = parser.text().trim()
-                ui {
-                    if (finalText.isNotBlank()) onFinished(finalText)
-                    else onStatus("گفتاری تشخیص داده نشد.")
-                }
+                ui { if (finalText.isNotBlank()) onFinished(finalText) else onStatus("گفتاری تشخیص داده نشد.") }
             } else {
                 ui { onStatus("صدای کافی برای تشخیص دریافت نشد.") }
             }
@@ -139,11 +119,14 @@ class TinyAsrCapture(
             try { if (audio?.recordingState == AudioRecord.RECORDSTATE_RECORDING) audio.stop() } catch (_: Throwable) { }
             try { audio?.release() } catch (_: Throwable) { }
             recorder = null
-            if (session != 0L) {
-                try { TinyAsrNative.nativeFreeSession(session) } catch (_: Throwable) { }
-            }
+            if (session != 0L) try { TinyAsrNative.nativeFreeSession(session) } catch (_: Throwable) { }
             running = false
         }
+    }
+
+    private fun detect(samples: FloatArray): String {
+        val result = TinyAsrNative.nativeDetectLanguage(samples)
+        return if (result == "en") "en" else "fa"
     }
 
     private class EventParser {
