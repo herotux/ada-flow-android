@@ -20,6 +20,27 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "ndk;27.2.12479018 cmake;3.22.1.1"
+      - name: Set up Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add aarch64-linux-android
+      - name: Build TinyASR native library for Android ARM64
+        shell: bash
+        run: |
+          git clone --depth 1 https://github.com/dkaraush/tinyasr third_party/tinyasr
+          NDK="$ANDROID_HOME/ndk/27.2.12479018"
+          TOOLCHAIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TOOLCHAIN/aarch64-linux-android24-clang"
+          cargo build --manifest-path third_party/tinyasr/Cargo.toml --target aarch64-linux-android --release --features c-api
+          mkdir -p app/src/main/cpp/prebuilt/arm64-v8a app/src/main/cpp/include
+          cp third_party/tinyasr/target/aarch64-linux-android/release/libtinyasr.a app/src/main/cpp/prebuilt/arm64-v8a/
+          cp third_party/tinyasr/include/tinyasr.h third_party/tinyasr/include/tinylid.h app/src/main/cpp/include/
+          cp third_party/tinyasr/LICENSE THIRD_PARTY_TINYASR_LICENSE
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -29,7 +50,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: ada-flow-debug-apk
+          name: ada-flow-debug-apk-arm64
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
