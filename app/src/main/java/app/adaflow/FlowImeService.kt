@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -14,6 +15,7 @@ class FlowImeService : InputMethodService() {
     private var status: TextView? = null
     private var capture: TinyAsrCapture? = null
     private var listening = false
+    @Volatile private var inputActive = false
 
     override fun onCreateInputView(): View {
         val root = LinearLayout(this).apply {
@@ -27,6 +29,7 @@ class FlowImeService : InputMethodService() {
             textSize = 13f
             gravity = Gravity.CENTER
         }
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val mic = Button(this).apply {
             text = "🎙  شروع دیکته"
             setOnClickListener {
@@ -34,8 +37,16 @@ class FlowImeService : InputMethodService() {
                 text = if (listening) "■  پایان دیکته" else "🎙  شروع دیکته"
             }
         }
+        val switch = Button(this).apply {
+            text = "تغییر کیبورد"
+            setOnClickListener {
+                (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
+            }
+        }
+        actions.addView(mic, LinearLayout.LayoutParams(0, 54, 1f))
+        actions.addView(switch, LinearLayout.LayoutParams(0, 54, 1f))
         root.addView(status, LinearLayout.LayoutParams(-1, 38))
-        root.addView(mic, LinearLayout.LayoutParams(-1, 54))
+        root.addView(actions, LinearLayout.LayoutParams(-1, 54))
         return root
     }
 
@@ -51,7 +62,7 @@ class FlowImeService : InputMethodService() {
             onStatus = { status?.text = it },
             onPartial = { status?.text = it.takeLast(160) },
             onFinished = { text ->
-                currentInputConnection?.commitText(text, 1)
+                TextOutput.insert(this, text)
                 status?.text = "متن وارد شد"
                 listening = false
                 capture = null
@@ -73,16 +84,19 @@ class FlowImeService : InputMethodService() {
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        inputActive = true
         active = this
     }
 
     override fun onFinishInput() {
+        inputActive = false
         capture?.stop()
         listening = false
         super.onFinishInput()
     }
 
     override fun onDestroy() {
+        inputActive = false
         capture?.stop()
         if (active === this) active = null
         super.onDestroy()
@@ -90,6 +104,9 @@ class FlowImeService : InputMethodService() {
 
     companion object {
         @Volatile private var active: FlowImeService? = null
-        fun commitToCurrentField(text: String): Boolean = active?.currentInputConnection?.commitText(text, 1) ?: false
+        fun commitToCurrentField(text: String): Boolean {
+            val service = active?.takeIf { it.inputActive } ?: return false
+            return service.currentInputConnection?.commitText(text, 1) ?: false
+        }
     }
 }
