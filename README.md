@@ -2,22 +2,29 @@
 
 Offline-first Persian and English voice typing for Android.
 
+## Current implementation
+
+- Kotlin + Jetpack Compose setup screen
+- Floating microphone overlay service
+- Optional custom Android keyboard (IME)
+- Accessibility-assisted insertion when another keyboard is active
+- TinyASR native Rust/C API compiled for Android ARM64
+- Bilingual en-fa model, Silero VAD and TinyLID downloaded once during setup
+- GitHub Actions builds an ARM64 debug APK
+
+## Offline speech engine
+
+Ada Flow uses the same TinyASR engine and bilingual en-fa model used by the Ada assistant project. TinyLID selects Persian or English for each recognition turn. TinyASR runs locally on the phone; after the initial model download, speech recognition does not need internet access and audio is not uploaded.
+
+The model pack is downloaded from the upstream TinyASR project and installed into app-private storage. It is not bundled into the APK, keeping the APK small.
+
 ## Build
 
-The project is built by GitHub Actions. Open the repository Actions tab and download the `ada-flow-debug-apk` artifact after a successful run.
+GitHub Actions cross-compiles TinyASR for aarch64-linux-android, links it through JNI, builds app-debug.apk, and uploads the artifact named ada-flow-debug-apk-arm64.
 
-## Product goals
+## Permissions
 
-- System-wide floating voice control
-- Optional dedicated keyboard (IME)
-- On-device speech recognition for Persian and English
-- Live partial transcription and insertion into the active text field
-- No audio upload or cloud transcription
-
-## Recognition engine
-
-The app uses Android's on-device SpeechRecognizer provider when available. Recognition is local to the device and requires the corresponding offline language packs/provider to be installed. The app does not silently switch to a network recognizer.
-
-## Status
-
-Initial implementation in progress.
+- Microphone: audio capture
+- Display over other apps: floating control
+- Accessibility: paste into a focused field when another keyboard is active
+- Internet: initial model-pack download only
