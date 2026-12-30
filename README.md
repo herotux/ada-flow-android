@@ -2,21 +2,29 @@
 
 Offline-first Persian and English voice typing for Android.
 
-## Current MVP
+## Current implementation
 
 - Kotlin + Jetpack Compose setup screen
 - Floating microphone overlay service
 - Optional custom Android keyboard (IME)
 - Accessibility-assisted insertion when another keyboard is active
-- Persian, English, and system language-detection preferences
-- GitHub Actions debug APK build
+- TinyASR native Rust/C API compiled for Android ARM64
+- Bilingual en-fa model, Silero VAD and TinyLID downloaded once during setup
+- GitHub Actions builds an ARM64 debug APK
 
-## Speech recognition and privacy
+## Offline speech engine
 
-This initial MVP uses Android's on-device SpeechRecognizer API and deliberately does not request the INTERNET permission or fall back to a cloud recognizer. The Android device must provide an on-device recognition service and have offline language data available for the selected language. Availability and recognition quality vary by Android build and installed speech provider.
+Ada Flow uses the same TinyASR engine and bilingual en-fa model used by the Ada assistant project. TinyLID selects Persian or English for each recognition turn. TinyASR runs locally on the phone; after the initial model download, speech recognition does not need internet access and audio is not uploaded.
 
-This is not yet a bundled Whisper/TinyASR model. A self-contained model package is a separate integration step and must be validated on the target device before claiming it works offline for Persian and English.
+The model pack is downloaded from the upstream TinyASR project and installed into app-private storage. It is not bundled into the APK, keeping the APK small.
 
 ## Build
 
-GitHub Actions builds `app-debug.apk` on pushes and pull requests. Download the `ada-flow-debug-apk` artifact from the Actions run.
+GitHub Actions cross-compiles TinyASR for aarch64-linux-android, links it through JNI, builds app-debug.apk, and uploads the artifact named ada-flow-debug-apk-arm64.
+
+## Permissions
+
+- Microphone: audio capture
+- Display over other apps: floating control
+- Accessibility: paste into a focused field when another keyboard is active
+- Internet: initial model-pack download only
