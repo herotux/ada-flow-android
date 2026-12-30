@@ -9,4 +9,5 @@ set_target_properties(tinyasr PROPERTIES
 add_library(adaflow SHARED tinyasr_jni.cpp)
 target_include_directories(adaflow PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_features(adaflow PRIVATE cxx_std_17)
+target_link_options(adaflow PRIVATE "-Wl,-z,max-page-size=16384")
 target_link_libraries(adaflow PRIVATE tinyasr log android dl m c++_shared)
