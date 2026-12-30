@@ -30,8 +30,8 @@ jobs:
       - name: Build TinyASR native library for Android ARM64
         shell: bash
         run: |
-          git clone https://github.com/dkaraush/tinyasr third_party/tinyasr
-          git -C third_party/tinyasr checkout c2e03f26442ab2e4b9e14c3919a85eede2f86d84
+          GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 --branch main https://github.com/dkaraush/tinyasr third_party/tinyasr
+          test "$(git -C third_party/tinyasr rev-parse HEAD)" = "c2e03f26442ab2e4b9e14c3919a85eede2f86d84"
           NDK="$ANDROID_HOME/ndk/27.2.12479018"
           TOOLCHAIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TOOLCHAIN/aarch64-linux-android24-clang"
