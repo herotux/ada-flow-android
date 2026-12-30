@@ -1,21 +1,14 @@
 package app.adaflow
 
-import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.os.Build
-import android.os.Bundle
 import android.os.IBinder
 import android.provider.Settings
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.view.Gravity
-import android.view.MotionEvent
-import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -23,9 +16,9 @@ import android.widget.Toast
 
 class VoiceOverlayService : Service() {
     private lateinit var windowManager: WindowManager
-    private var bubble: View? = null
+    private var bubble: LinearLayout? = null
     private var status: TextView? = null
-    private var recognizer: SpeechRecognizer? = null
+    private var capture: TinyAsrCapture? = null
     private var listening = false
 
     override fun onCreate() {
@@ -42,8 +35,8 @@ class VoiceOverlayService : Service() {
             val channel = NotificationChannel(channelId, "Ada Flow voice typing", NotificationManager.IMPORTANCE_LOW)
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
-        val notification = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channelId) else Notification.Builder(this)
-        startForeground(41, notification.setContentTitle("Ada Flow فعال است")
+        val builder = if (Build.VERSION.SDK_INT >= 26) android.app.Notification.Builder(this, channelId) else android.app.Notification.Builder(this)
+        startForeground(41, builder.setContentTitle("Ada Flow فعال است")
             .setContentText("برای دیکته صوتی، حباب شناور را لمس کنید.")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now).build())
     }
@@ -66,10 +59,10 @@ class VoiceOverlayService : Service() {
             textSize = 10f
             gravity = Gravity.CENTER
             setTextColor(-1)
-            maxWidth = 190
+            maxWidth = 210
         }
         root.addView(mic, LinearLayout.LayoutParams(58, 48))
-        root.addView(status, LinearLayout.LayoutParams(150, -2))
+        root.addView(status, LinearLayout.LayoutParams(170, -2))
         root.setOnClickListener { if (listening) stopListening() else startListening() }
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
         val params = WindowManager.LayoutParams(
@@ -84,60 +77,41 @@ class VoiceOverlayService : Service() {
     }
 
     private fun startListening() {
-        if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-            status?.text = "مدل آفلاین دستگاه موجود نیست"
-            Toast.makeText(this, "تشخیص‌گر آفلاین سیستم در دسترس نیست. بسته زبان را نصب کنید.", Toast.LENGTH_LONG).show()
+        if (!ModelManager.isInstalled(this)) {
+            status?.text = "ابتدا مدل را نصب کن"
+            Toast.makeText(this, "مدل آفلاین TinyASR هنوز نصب نشده است.", Toast.LENGTH_LONG).show()
             return
         }
-        try {
-            recognizer?.destroy()
-            recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
-            recognizer?.setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(params: Bundle?) { listening = true; status?.text = "در حال شنیدن…" }
-                override fun onBeginningOfSpeech() {}
-                override fun onRmsChanged(rmsdB: Float) {}
-                override fun onBufferReceived(buffer: ByteArray?) {}
-                override fun onEndOfSpeech() { status?.text = "در حال پردازش…" }
-                override fun onError(error: Int) { listening = false; status?.text = "دوباره لمس کن"; recognizer?.destroy(); recognizer = null }
-                override fun onResults(results: Bundle?) {
-                    listening = false
-                    val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                    if (text.isNotBlank()) TextOutput.insert(this@VoiceOverlayService, text)
-                    status?.text = if (text.isBlank()) "متنی پیدا نشد" else "متن درج شد"
-                    recognizer?.destroy(); recognizer = null
-                }
-                override fun onPartialResults(partialResults: Bundle?) {
-                    status?.text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: "در حال شنیدن…"
-                }
-                override fun onEvent(eventType: Int, params: Bundle?) {}
-            })
-            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                when (FlowPrefs.language(this@VoiceOverlayService)) {
-                    "fa-IR" -> putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
-                    "en-US" -> putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
-                    else -> if (Build.VERSION.SDK_INT >= 34) putExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED, true)
-                }
+        listening = true
+        status?.text = "در حال شروع…"
+        capture = TinyAsrCapture(
+            context = this,
+            onStatus = { status?.text = it },
+            onPartial = { status?.text = it.takeLast(120) },
+            onFinished = { text ->
+                listening = false
+                TextOutput.insert(this, text)
+                status?.text = "متن درج شد"
+                capture = null
+            },
+            onError = { message ->
+                listening = false
+                status?.text = message.take(90)
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                capture = null
             }
-            status?.text = "در حال آماده‌سازی…"
-            recognizer?.startListening(intent)
-        } catch (e: Exception) {
-            listening = false
-            status?.text = "خطا در شروع ضبط"
-            Toast.makeText(this, e.localizedMessage ?: "خطای میکروفون", Toast.LENGTH_LONG).show()
-        }
+        ).also { it.start(FlowPrefs.language(this)) }
     }
 
     private fun stopListening() {
         listening = false
-        recognizer?.stopListening()
-        status?.text = "در حال پایان…"
+        capture?.stop()
+        status?.text = "در حال نهایی‌سازی…"
     }
 
     override fun onDestroy() {
-        recognizer?.cancel(); recognizer?.destroy(); recognizer = null
+        capture?.stop()
+        capture = null
         if (bubble != null) windowManager.removeView(bubble)
         super.onDestroy()
     }
