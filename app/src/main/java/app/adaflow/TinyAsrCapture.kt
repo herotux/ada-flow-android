@@ -32,7 +32,7 @@ class TinyAsrCapture(
         }
         try {
             if (!TinyAsrNative.nativeInitialize(files.asr.absolutePath, files.vad.absolutePath, files.lid.absolutePath)) {
-                onError("بارگذاری موتور TinyASR ناموفق بود.")
+                onError("بارگذاری موتور TinyASR ناموفق بود: ${TinyAsrNative.nativeGetLastError()}")
                 return
             }
         } catch (e: Throwable) {
