@@ -45,8 +45,8 @@ class MainActivity : ComponentActivity() {
                 onIme = { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
                 onAccessibility = {
                     val intent = if (Build.VERSION.SDK_INT >= 30) {
-                        Intent(Settings.ACTION_ACCESSIBILITY_DETAILS_SETTINGS).putExtra(
-                            Settings.EXTRA_ACCESSIBILITY_SERVICE_COMPONENT_NAME,
+                        Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS").putExtra(
+                            "android.provider.extra.ACCESSIBILITY_SERVICE_COMPONENT_NAME",
                             android.content.ComponentName(this, FlowAccessibilityService::class.java)
                         )
                     } else {
