@@ -43,7 +43,14 @@ private val Canvas = Color(0xFFF7F7FA)
 private val Line = Color(0xFFE9E9EF)
 
 class MainActivity : ComponentActivity() {
-    private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    private var startAfterMicPermission = false
+    private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (startAfterMicPermission) {
+            startAfterMicPermission = false
+            if (granted) startOverlay()
+            else android.widget.Toast.makeText(this, "برای دیکته صوتی باید اجازه میکروفون را فعال کنی.", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -51,6 +58,7 @@ class MainActivity : ComponentActivity() {
                 onMic = { micPermission.launch(Manifest.permission.RECORD_AUDIO) },
                 onOverlay = {
                     if (!Settings.canDrawOverlays(this)) startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                    else startOverlay()
                 },
                 onStart = { startOverlay() },
                 onIme = { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
@@ -75,6 +83,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            startAfterMicPermission = true
             micPermission.launch(Manifest.permission.RECORD_AUDIO)
             return
         }
@@ -97,6 +106,7 @@ private fun AdaFlowScreen(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
+    val mainHandler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
     var language by remember { mutableStateOf(FlowPrefs.language(context)) }
     var modelReady by remember { mutableStateOf(ModelManager.isInstalled(context)) }
     var installing by remember { mutableStateOf(false) }
@@ -228,7 +238,7 @@ private fun AdaFlowScreen(
                                     installing = true
                                     modelStatus = "در حال دریافت و نصب مدل…"
                                     try {
-                                        ModelManager.install(context) { message -> modelStatus = message }
+                                        ModelManager.install(context) { message -> mainHandler.post { modelStatus = message } }
                                         modelReady = true
                                         modelStatus = "مدل فارسی و انگلیسی نصب شد؛ از این به بعد آفلاین است."
                                     } catch (e: Exception) {
