@@ -79,7 +79,10 @@ class TinyAsrCapture(
 
             while (running) {
                 val count = audio.read(shorts, 0, shorts.size, AudioRecord.READ_BLOCKING)
-                if (count <= 0) continue
+                if (count <= 0) {
+                    if (!running) break
+                    continue
+                }
                 val chunk = FloatArray(count) { index -> shorts[index] / 32768.0f }
 
                 if (session == 0L) {
@@ -109,9 +112,9 @@ class TinyAsrCapture(
             if (session != 0L) {
                 parser.consume(TinyAsrNative.nativeFinish(session))
                 val finalText = parser.text().trim()
-                ui { if (finalText.isNotBlank()) onFinished(finalText) else onStatus("گفتاری تشخیص داده نشد.") }
+                ui { onFinished(finalText) }
             } else {
-                ui { onStatus("صدای کافی برای تشخیص دریافت نشد.") }
+                ui { onFinished("") }
             }
         } catch (e: Throwable) {
             ui { onError(e.message ?: "خطا در ضبط یا تشخیص گفتار") }
