@@ -5,14 +5,14 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -24,12 +24,21 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.launch
+
+private val Ink = Color(0xFF17171C)
+private val Muted = Color(0xFF777780)
+private val Accent = Color(0xFF6657E8)
+private val Canvas = Color(0xFFF7F7FA)
+private val Line = Color(0xFFE9E9EF)
 
 class MainActivity : ComponentActivity() {
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -49,9 +58,7 @@ class MainActivity : ComponentActivity() {
                             "android.provider.extra.ACCESSIBILITY_SERVICE_COMPONENT_NAME",
                             android.content.ComponentName(this, FlowAccessibilityService::class.java)
                         )
-                    } else {
-                        Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                    }
+                    } else Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
                     try { startActivity(intent) }
                     catch (_: Exception) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                 }
@@ -86,95 +93,165 @@ private fun AdaFlowScreen(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
-    val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var language by remember { mutableStateOf(FlowPrefs.language(context)) }
     var modelReady by remember { mutableStateOf(ModelManager.isInstalled(context)) }
     var installing by remember { mutableStateOf(false) }
-    var modelStatus by remember { mutableStateOf(if (modelReady) "مدل آفلاین آماده است" else "مدل هنوز نصب نشده است") }
-    val bg = Color(0xFF0D1117)
-    val panel = Color(0xFF171E28)
+    var modelStatus by remember { mutableStateOf(if (modelReady) "آماده و قابل استفاده به‌صورت آفلاین" else "برای شروع، موتور گفتار را نصب کن") }
+    var setupExpanded by remember { mutableStateOf(true) }
 
-    MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF8B7CFF), background = bg, surface = panel)) {
-        Surface(Modifier.fillMaxSize(), color = bg) {
+    MaterialTheme(
+        colorScheme = lightColorScheme(
+            primary = Accent,
+            onPrimary = Color.White,
+            background = Canvas,
+            surface = Color.White,
+            onSurface = Ink
+        )
+    ) {
+        Surface(Modifier.fillMaxSize(), color = Canvas) {
             Column(
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 22.dp, vertical = 22.dp),
-                verticalArrangement = Arrangement.spacedBy(15.dp)
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(42.dp).clip(RoundedCornerShape(14.dp))
+                            .background(Brush.linearGradient(listOf(Color(0xFF8174F5), Color(0xFF5142C9)))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Mic, null, tint = Color.White, modifier = Modifier.size(23.dp))
+                    }
+                    Spacer(Modifier.width(11.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("ADA FLOW", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
-                        Text("Offline Persian + English voice typing", color = Color(0xFF9BA8BA), fontSize = 13.sp)
+                        Text("ada flow", color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp)
+                        Text("VOICE INPUT", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
                     }
-                    Icon(Icons.Default.Settings, null, tint = Color(0xFF9BA8BA))
+                    IconButton(onClick = { setupExpanded = !setupExpanded }) {
+                        Icon(Icons.Default.Settings, "تنظیمات", tint = Muted)
+                    }
                 }
-                Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(24.dp)) {
-                    Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                        Text("زبان گفتار", color = Color.White, fontWeight = FontWeight.Bold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            listOf("auto" to "خودکار", "fa" to "فارسی", "en" to "English").forEach { (code, title) ->
-                                FilterChip(selected = language == code, onClick = { language = code; FlowPrefs.setLanguage(context, code) }, label = { Text(title) })
-                            }
+
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                    Text("فقط بگو؛ آدا می‌نویسه.", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Text("تبدیل گفتار به متن، مستقیم داخل هر برنامه", color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(20.dp))
+                    Box(
+                        Modifier.size(174.dp).clip(CircleShape)
+                            .background(Brush.radialGradient(listOf(Color(0xFFE9E5FF), Color(0xFFF1EFFF), Canvas))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            Modifier.size(118.dp).clip(CircleShape)
+                                .background(Brush.linearGradient(listOf(Color(0xFF8D82F7), Color(0xFF5C4DD5)))),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Mic, null, tint = Color.White, modifier = Modifier.size(48.dp))
                         }
-                        Text("در حالت خودکار، TinyLID زبان غالب هر نوبت گفتار را بین فارسی و انگلیسی تشخیص می‌دهد.", color = Color(0xFF9BA8BA), fontSize = 11.sp)
                     }
+                    Spacer(Modifier.height(13.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(7.dp).clip(CircleShape).background(if (modelReady) Color(0xFF32A879) else Color(0xFFE0A13A)))
+                        Spacer(Modifier.width(7.dp))
+                        Text(if (modelReady) "آماده برای دیکته" else "موتور گفتار نصب نشده", color = Muted, fontSize = 12.sp)
+                    }
+                    Spacer(Modifier.height(17.dp))
+                    Button(
+                        onClick = onStart,
+                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        enabled = modelReady,
+                        colors = ButtonDefaults.buttonColors(containerColor = Accent, disabledContainerColor = Color(0xFFB9B4E8))
+                    ) {
+                        Icon(Icons.Default.Mic, null, modifier = Modifier.size(19.dp))
+                        Spacer(Modifier.width(9.dp))
+                        Text("فعال‌سازی دکمه شناور", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Text("در هر فیلد متنی، حباب را لمس کن و شروع به صحبت کن.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
                 }
-                Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(18.dp)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Line)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("موتور تشخیص آفلاین TinyASR", color = Color.White, fontWeight = FontWeight.Bold)
-                                Text(modelStatus, color = if (modelReady) Color(0xFF71D9A2) else Color(0xFFB4BDCA), fontSize = 12.sp)
+                                Text("زبان گفتار", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text("تشخیص خودکار یا انتخاب دستی", color = Muted, fontSize = 11.sp)
                             }
-                            if (modelReady) Text("آماده", color = Color(0xFF71D9A2), fontSize = 12.sp)
+                            Text("FA / EN", color = Accent, fontWeight = FontWeight.Bold, fontSize = 10.sp)
                         }
-                        if (installing) {
-                            LinearProgressIndicator(Modifier.fillMaxWidth())
-                        } else {
-                            Button(
-                                onClick = {
-                                    if (!installing) scope.launch {
-                                        installing = true
-                                        modelStatus = "شروع دریافت مدل‌ها…"
-                                        try {
-                                            ModelManager.install(context) { message ->
-                                                mainHandler.post { modelStatus = message }
-                                            }
-                                            modelReady = true
-                                            modelStatus = "مدل فارسی و انگلیسی نصب شد؛ از این به بعد آفلاین است."
-                                        } catch (e: Exception) {
-                                            modelStatus = "نصب ناموفق: ${e.message ?: "خطای نامشخص"}"
-                                        } finally {
-                                            installing = false
-                                        }
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(13.dp),
-                                enabled = !installing
-                            ) { Text(if (modelReady) "بررسی و نصب مجدد مدل" else "دریافت و نصب مدل آفلاین (حدود 37 مگابایت)") }
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Canvas).padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            listOf("auto" to "خودکار", "fa" to "فارسی", "en" to "English").forEach { (code, title) ->
+                                val selected = language == code
+                                Surface(
+                                    onClick = { language = code; FlowPrefs.setLanguage(context, code) },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (selected) Color.White else Color.Transparent,
+                                    shadowElevation = if (selected) 1.dp else 0.dp
+                                ) {
+                                    Text(title, modifier = Modifier.padding(vertical = 10.dp), textAlign = TextAlign.Center,
+                                        color = if (selected) Accent else Muted, fontSize = 12.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                                }
+                            }
                         }
-                        Text("مدل، تشخیص زبان و VAD فقط یک‌بار دریافت می‌شوند. بعد از نصب، تشخیص گفتار بدون اینترنت انجام می‌شود و هیچ صدایی آپلود نمی‌شود.", color = Color(0xFF9BA8BA), fontSize = 11.sp)
                     }
                 }
-                Text("راه‌اندازی", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                SetupAction("مجوز میکروفون", "برای دریافت صدای گفتار", Icons.Default.Mic, onMic)
-                SetupAction("فعال‌سازی دکمه شناور", "نمایش روی برنامه‌های دیگر", Icons.Default.Layers, onOverlay)
-                SetupAction("فعال‌سازی کیبورد Ada Flow", "برای درج مستقیم متن با کیبورد اختصاصی", Icons.Default.Keyboard, onIme)
-                SetupAction("دسترسی درج متن در برنامه‌ها", "برای چسباندن متن در فیلد فعال هنگام استفاده از کیبورد دیگر", Icons.Default.Settings, onAccessibility)
-                Button(
-                    onClick = onStart,
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    enabled = modelReady
+
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Line)
                 ) {
-                    Icon(Icons.Default.Mic, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("فعال‌سازی حباب شناور")
+                    Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("موتور آفلاین", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text(modelStatus, color = Muted, fontSize = 11.sp)
+                            }
+                            Box(Modifier.clip(RoundedCornerShape(30.dp)).background(if (modelReady) Color(0xFFE8F7F0) else Color(0xFFFFF3DE)).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                                Text(if (modelReady) "نصب‌شده" else "نیاز به نصب", color = if (modelReady) Color(0xFF23845F) else Color(0xFF9C6818), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        if (installing) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent)
+                        else OutlinedButton(
+                            onClick = {
+                                scope.launch {
+                                    installing = true
+                                    modelStatus = "در حال دریافت و نصب مدل…"
+                                    try {
+                                        ModelManager.install(context) { message -> modelStatus = message }
+                                        modelReady = true
+                                        modelStatus = "مدل فارسی و انگلیسی نصب شد؛ از این به بعد آفلاین است."
+                                    } catch (e: Exception) {
+                                        modelStatus = "نصب ناموفق: \${e.message ?: "خطای نامشخص"}"
+                                    } finally { installing = false }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(13.dp)
+                        ) { Text(if (modelReady) "نصب مجدد مدل" else "دریافت و نصب مدل آفلاین · حدود ۳۷ مگابایت") }
+                    }
                 }
-                Text("پردازش صدا روی گوشی انجام می‌شود. مجوز اینترنت فقط برای دریافت اولیه مدل است؛ موتور تشخیص پس از نصب کاملاً محلی کار می‌کند.", color = Color(0xFF8391A4), fontSize = 11.sp)
+
+                if (setupExpanded) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("راه‌اندازی اولیه", color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                        Text("یک‌بار برای همیشه", color = Muted, fontSize = 10.sp)
+                    }
+                    SetupAction("دسترسی میکروفون", "اجازه ضبط صدای گفتار", Icons.Default.Mic, onMic)
+                    SetupAction("نمایش روی برنامه‌های دیگر", "برای نمایش حباب شناور", Icons.Default.Layers, onOverlay)
+                    SetupAction("دسترسی درج متن", "برای نوشتن زنده در فیلد برنامه‌ها", Icons.Default.Settings, onAccessibility)
+                    SetupAction("کیبورد Ada Flow", "روش جایگزین برای درج مستقیم متن", Icons.Default.Keyboard, onIme)
+                }
+
+                Text("کاملاً روی گوشی · بدون ارسال صدا به اینترنت", color = Muted, fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp))
             }
         }
     }
@@ -182,14 +259,22 @@ private fun AdaFlowScreen(
 
 @Composable
 private fun SetupAction(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = Color(0xFF171E28)), shape = RoundedCornerShape(16.dp)) {
-        Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = Color(0xFF9B8CFF), modifier = Modifier.size(25.dp))
-            Spacer(Modifier.width(13.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
-                Text(subtitle, color = Color(0xFF9BA8BA), fontSize = 11.sp)
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(16.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Line)
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFF0EEFF)), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = Accent, modifier = Modifier.size(19.dp))
             }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text(subtitle, color = Muted, fontSize = 10.sp)
+            }
+            Text("›", color = Muted, fontSize = 25.sp)
         }
     }
 }
