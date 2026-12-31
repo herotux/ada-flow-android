@@ -22,6 +22,7 @@ class FlowImeService : InputMethodService() {
     @Volatile private var inputActive = false
     private var keyboardLanguage = "fa"
     private var shifted = false
+    private var numericMode = false
 
     override fun onCreateInputView(): View {
         return buildKeyboard()
@@ -50,6 +51,7 @@ class FlowImeService : InputMethodService() {
         val languageButton = keyButton(if (keyboardLanguage == "fa") "🌐 EN" else "🌐 فا", 11f, false) {
             keyboardLanguage = if (keyboardLanguage == "fa") "en" else "fa"
             shifted = false
+            numericMode = false
             rebuildKeyboard()
         }
         top.addView(languageButton, LinearLayout.LayoutParams(58, 38))
@@ -60,7 +62,13 @@ class FlowImeService : InputMethodService() {
         top.addView(micButton, LinearLayout.LayoutParams(48, 38))
         root.addView(top)
 
-        val rows = if (keyboardLanguage == "fa") {
+        val rows = if (numericMode) {
+            listOf(
+                listOf("1","2","3","4","5","6","7","8","9","0"),
+                listOf("@","#","$","%","&","-","+","(",")","/"),
+                listOf("=","*","\\\u0022","\\\u0027",":",";","!","⌫"),
+            )
+        } else if (keyboardLanguage == "fa") {
             listOf(
                 listOf("ض","ص","ث","ق","ف","غ","ع","ه","خ","ح","ج","چ"),
                 listOf("ش","س","ی","ب","ل","ا","ت","ن","م","ک","گ"),
@@ -107,7 +115,7 @@ class FlowImeService : InputMethodService() {
             bottom.addView(button, LinearLayout.LayoutParams(0, 48, weight).apply { setMargins(2, 3, 2, 2) })
         }
         bottomKey("،", 0.8f) { currentInputConnection?.commitText(if (keyboardLanguage == "fa") "،" else ",", 1) }
-        bottomKey("?123", 0.9f) { currentInputConnection?.commitText("123", 1) }
+        bottomKey(if (numericMode) "ABC" else "?123", 0.9f) { numericMode = !numericMode; rebuildKeyboard() }
         bottomKey("فاصله", 3.6f) { currentInputConnection?.commitText(" ", 1) }
         bottomKey(".", 0.8f) { currentInputConnection?.commitText(".", 1) }
         bottomKey("↵", 1.0f) { performEnter() }
