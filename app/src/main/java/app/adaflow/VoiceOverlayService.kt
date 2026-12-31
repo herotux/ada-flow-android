@@ -65,31 +65,33 @@ class VoiceOverlayService : Service() {
         ).apply { gravity = Gravity.TOP or Gravity.END; x = 18; y = 260 }
 
         val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(12, 12, 12, 12)
+            setPadding(7, 7, 15, 7)
             background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xF5263042.toInt(), 0xF5101725.toInt())
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(0xF21B2030.toInt(), 0xF20F1422.toInt())
             ).apply {
-                cornerRadius = 28f
-                setStroke(1, 0x665F75A0)
+                cornerRadius = 42f
+                setStroke(1, 0x44D7D4FF)
             }
-            elevation = 18f
+            elevation = 12f
         }
         orb = MicOrbView().apply {
             contentDescription = "شروع یا توقف دیکته صوتی"
             isListening = listening
         }
         status = TextView(this).apply {
-            text = "Ada Flow"
-            textSize = 10f
-            gravity = Gravity.CENTER
-            setTextColor(-1)
-            maxWidth = 210
+            text = "آماده"
+            textSize = 11f
+            gravity = Gravity.CENTER_VERTICAL
+            setTextColor(0xFFE8E8F2.toInt())
+            maxWidth = 116
+            maxLines = 2
+            setPadding(10, 0, 2, 0)
         }
-        root.addView(orb!!, LinearLayout.LayoutParams(68, 68))
-        root.addView(status, LinearLayout.LayoutParams(170, -2))
+        root.addView(orb!!, LinearLayout.LayoutParams(56, 56))
+        root.addView(status, LinearLayout.LayoutParams(116, -2))
 
         var downX = 0f
         var downY = 0f
