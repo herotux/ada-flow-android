@@ -186,6 +186,6 @@ class TinyAsrCapture(
     companion object {
         private const val SAMPLE_RATE = 16_000
         private const val CHUNK_SAMPLES = 2_048
-        private const val AUTO_DETECT_SAMPLES = 48_000
+        private const val AUTO_DETECT_SAMPLES = 24_000
     }
 }
