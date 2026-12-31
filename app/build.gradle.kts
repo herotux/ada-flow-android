@@ -11,13 +11,24 @@ android {
         applicationId = "app.adaflow"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        // Monotonically increasing CI build number enables in-place Android updates.
+        versionCode = providers.environmentVariable("ADA_VERSION_CODE").orElse("1").get().toInt()
+        versionName = "0.1." + providers.environmentVariable("ADA_VERSION_CODE").orElse("1").get()
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild { cmake { cppFlags += listOf("-std=c++17"); arguments += listOf("-DANDROID_STL=c++_shared") } }
     }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
+    signingConfigs {
+        create("stableDebug") {
+            val signingFile = file("${System.getProperty("user.home")}/.android/ada-flow-debug.keystore")
+            storeFile = signingFile
+            storePassword = "ada-flow-debug-store"
+            keyAlias = "ada-flow-debug"
+            keyPassword = "ada-flow-debug-key"
+        }
+    }
     buildTypes {
+        getByName("debug") { signingConfig = signingConfigs.getByName("stableDebug") }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
