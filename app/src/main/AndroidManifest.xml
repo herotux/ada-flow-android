@@ -10,6 +10,7 @@
     <application
         android:allowBackup="false"
         android:label="Ada Flow"
+        android:icon="@drawable/ic_ada_flow"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:supportsRtl="true">
         <activity android:name=".MainActivity" android:exported="true">
