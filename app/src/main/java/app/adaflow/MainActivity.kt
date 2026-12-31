@@ -25,6 +25,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -114,13 +115,11 @@ private fun AdaFlowScreen(
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.size(42.dp).clip(RoundedCornerShape(14.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xFF8174F5), Color(0xFF5142C9)))),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.Mic, null, tint = Color.White, modifier = Modifier.size(23.dp))
-                    }
+                    Image(
+                        painter = painterResource(R.drawable.ic_ada_flow),
+                        contentDescription = "نشان آدا فلو",
+                        modifier = Modifier.size(46.dp)
+                    )
                     Spacer(Modifier.width(11.dp))
                     Column(Modifier.weight(1f)) {
                         Text("ada flow", color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp)
@@ -251,7 +250,30 @@ private fun AdaFlowScreen(
                     SetupAction("کیبورد Ada Flow", "روش جایگزین برای درج مستقیم متن", Icons.Default.Keyboard, onIme)
                 }
 
-                Text("کاملاً روی گوشی · بدون ارسال صدا به اینترنت", color = Muted, fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp))
+                Spacer(Modifier.height(4.dp))
+                HorizontalDivider(color = Line)
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        "این اپلیکیشن توسط گروه برنامه‌نویسی نویرا طراحی و توسعه داده شده است.",
+                        color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center
+                    )
+                    Text(
+                        "حمید صیدی",
+                        color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "تماس با من",
+                        color = Accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "کاملاً روی گوشی · بدون ارسال صدا به اینترنت",
+                        color = Muted, fontSize = 10.sp, textAlign = TextAlign.Center
+                    )
+                }
             }
         }
     }
