@@ -2,6 +2,8 @@ package app.adaflow
 
 import android.inputmethodservice.InputMethodService
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -13,41 +15,145 @@ import android.widget.Toast
 
 class FlowImeService : InputMethodService() {
     private var status: TextView? = null
+    private var micButton: Button? = null
+    private var keyboardRoot: LinearLayout? = null
     private var capture: TinyAsrCapture? = null
     private var listening = false
     @Volatile private var inputActive = false
+    private var keyboardLanguage = "fa"
+    private var shifted = false
 
     override fun onCreateInputView(): View {
+        return buildKeyboard()
+    }
+
+    private fun buildKeyboard(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(12, 12, 12, 12)
-            setBackgroundColor(Color.rgb(20, 26, 36))
+            setPadding(8, 9, 8, 8)
+            setBackgroundColor(Color.rgb(19, 24, 34))
+        }
+        keyboardRoot = root
+
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
         status = TextView(this).apply {
-            text = "Ada Flow · فارسی + English"
-            setTextColor(Color.WHITE)
-            textSize = 13f
+            text = if (listening) "در حال شنیدن…" else "Ada Flow"
+            setTextColor(Color.rgb(218, 221, 235))
+            textSize = 12f
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(8, 0, 4, 0)
+        }
+        top.addView(status, LinearLayout.LayoutParams(0, 38, 1f))
+        val languageButton = keyButton(if (keyboardLanguage == "fa") "🌐 EN" else "🌐 فا", 11f, false) {
+            keyboardLanguage = if (keyboardLanguage == "fa") "en" else "fa"
+            shifted = false
+            rebuildKeyboard()
+        }
+        top.addView(languageButton, LinearLayout.LayoutParams(58, 38))
+        micButton = keyButton(if (listening) "■" else "🎙", 17f, true) {
+            if (listening) stopDictation() else startDictation()
+            micButton?.text = if (listening) "■" else "🎙"
+        }
+        top.addView(micButton, LinearLayout.LayoutParams(48, 38))
+        root.addView(top)
+
+        val rows = if (keyboardLanguage == "fa") {
+            listOf(
+                listOf("ض","ص","ث","ق","ف","غ","ع","ه","خ","ح","ج","چ"),
+                listOf("ش","س","ی","ب","ل","ا","ت","ن","م","ک","گ"),
+                listOf("ظ","ط","ز","ر","ذ","د","ئ","و","پ"),
+            )
+        } else {
+            listOf(
+                listOf("q","w","e","r","t","y","u","i","o","p"),
+                listOf("a","s","d","f","g","h","j","k","l"),
+                listOf("⇧","z","x","c","v","b","n","m","⌫"),
+            )
+        }
+        rows.forEachIndexed { index, row ->
+            val line = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            row.forEach { key ->
+                val shown = if (keyboardLanguage == "en" && shifted && key.length == 1) key.uppercase() else key
+                val button = keyButton(shown, if (key.length > 1) 14f else 17f, false) {
+                    when (key) {
+                        "⇧" -> { shifted = !shifted; rebuildKeyboard() }
+                        "⌫" -> deleteCharacter()
+                        else -> {
+                            currentInputConnection?.commitText(if (keyboardLanguage == "en" && shifted) key.uppercase() else key, 1)
+                            if (keyboardLanguage == "en" && shifted) { shifted = false; rebuildKeyboard() }
+                        }
+                    }
+                }
+                val weight = if (key == "⇧" || key == "⌫") 1.35f else 1f
+                line.addView(button, LinearLayout.LayoutParams(0, 47, weight).apply {
+                    setMargins(2, 3, 2, 3)
+                })
+            }
+            root.addView(line)
+        }
+
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val mic = Button(this).apply {
-            text = "🎙  شروع دیکته"
-            setOnClickListener {
-                if (listening) stopDictation() else startDictation()
-                text = if (listening) "■  پایان دیکته" else "🎙  شروع دیکته"
-            }
+        fun bottomKey(label: String, weight: Float, action: () -> Unit) {
+            val button = keyButton(label, 13f, label == "فاصله") { action() }
+            bottom.addView(button, LinearLayout.LayoutParams(0, 48, weight).apply { setMargins(2, 3, 2, 2) })
         }
-        val switch = Button(this).apply {
-            text = "تغییر کیبورد"
-            setOnClickListener {
-                (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
-            }
-        }
-        actions.addView(mic, LinearLayout.LayoutParams(0, 54, 1f))
-        actions.addView(switch, LinearLayout.LayoutParams(0, 54, 1f))
-        root.addView(status, LinearLayout.LayoutParams(-1, 38))
-        root.addView(actions, LinearLayout.LayoutParams(-1, 54))
+        bottomKey("،", 0.8f) { currentInputConnection?.commitText(if (keyboardLanguage == "fa") "،" else ",", 1) }
+        bottomKey("?123", 0.9f) { currentInputConnection?.commitText("123", 1) }
+        bottomKey("فاصله", 3.6f) { currentInputConnection?.commitText(" ", 1) }
+        bottomKey(".", 0.8f) { currentInputConnection?.commitText(".", 1) }
+        bottomKey("↵", 1.0f) { performEnter() }
+        root.addView(bottom)
         return root
+    }
+
+    private fun keyButton(label: String, size: Float, primary: Boolean, action: () -> Unit): Button {
+        return Button(this).apply {
+            text = label
+            textSize = size
+            isAllCaps = false
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(if (primary) Color.WHITE else Color.rgb(239, 240, 248))
+            background = GradientDrawable().apply {
+                cornerRadius = if (primary) 14f else 9f
+                setColor(if (primary) Color.rgb(101, 86, 221) else Color.rgb(48, 56, 72))
+                if (!primary) setStroke(1, Color.rgb(65, 73, 91))
+            }
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = 0
+            minimumHeight = 0
+            setPadding(0, 0, 0, 0)
+            setOnClickListener { action() }
+        }
+    }
+
+    private fun rebuildKeyboard() {
+        val view = buildKeyboard()
+        setInputView(view)
+    }
+
+    private fun deleteCharacter() {
+        val connection = currentInputConnection ?: return
+        connection.deleteSurroundingTextInCodePoints(1, 0)
+    }
+
+    private fun performEnter() {
+        val connection = currentInputConnection ?: return
+        val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
+        if (action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) {
+            connection.performEditorAction(action)
+        } else {
+            connection.commitText("\n", 1)
+        }
     }
 
     private fun startDictation() {
@@ -57,23 +163,27 @@ class FlowImeService : InputMethodService() {
             return
         }
         listening = true
+        micButton?.text = "■"
+        status?.text = "در حال شروع…"
         capture = TinyAsrCapture(
             context = this,
             onStatus = { status?.text = it },
             onPartial = { text ->
                 FlowImeService.updateComposingText(text)
-                status?.text = text.takeLast(160)
+                status?.text = text.takeLast(110)
             },
             onFinished = { text ->
                 FlowImeService.commitComposingText(text)
-                status?.text = "متن وارد شد"
+                status?.text = if (text.isBlank()) "گفتاری تشخیص داده نشد" else "متن وارد شد"
                 listening = false
+                micButton?.text = "🎙"
                 capture = null
             },
             onError = { message ->
                 status?.text = message
                 Toast.makeText(this, message, Toast.LENGTH_LONG).show()
                 listening = false
+                micButton?.text = "🎙"
                 capture = null
             }
         ).also { it.start(FlowPrefs.language(this)) }
@@ -81,6 +191,7 @@ class FlowImeService : InputMethodService() {
 
     private fun stopDictation() {
         listening = false
+        micButton?.text = "🎙"
         capture?.stop()
         status?.text = "در حال نهایی‌سازی…"
     }
