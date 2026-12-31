@@ -11,6 +11,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import helium314.keyboard.latin.LatinIME
+import helium314.keyboard.latin.AdaVoiceBridge
 
 /**
  * Mic strip embedded directly above HeliBoard's keyboard.
@@ -61,24 +62,23 @@ class AdaVoiceBar(private val ime: LatinIME) {
             Toast.makeText(ime, "مجوز میکروفون را در برنامهٔ Ada Flow فعال کن.", Toast.LENGTH_LONG).show()
             return
         }
-        val connection = ime.currentInputConnection ?: run {
+        if (ime.currentInputConnection == null) {
             status?.text = "فیلد متنی فعال نیست"
             return
         }
-        connection.finishComposingText()
+        AdaVoiceBridge.finishComposingText(ime)
         button?.text = "■ توقف"
         status?.text = "در حال آماده‌سازی…"
         capture = TinyAsrCapture(
             context = ime,
             onStatus = { status?.text = it },
             onPartial = { partial ->
-                ime.currentInputConnection?.setComposingText(partial, 1)
+                AdaVoiceBridge.setComposingText(ime, partial)
                 status?.text = partial.takeLast(72)
             },
             onFinished = { finalText ->
-                val current = ime.currentInputConnection
-                if (current != null) {
-                    current.commitText(finalText, 1)
+                if (ime.currentInputConnection != null) {
+                    AdaVoiceBridge.commitText(ime, finalText)
                     status?.text = "متن وارد شد"
                 } else {
                     status?.text = "فیلد متنی بسته شد"
