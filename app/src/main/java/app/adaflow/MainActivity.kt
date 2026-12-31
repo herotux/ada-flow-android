@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
                 },
                 onStart = { startOverlay() },
                 onIme = { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
+                onContact = { startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:thefreetux@gmail.com"))) },
                 onAccessibility = {
                     val intent = if (Build.VERSION.SDK_INT >= 30) {
                         Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS").putExtra(
@@ -91,6 +92,7 @@ private fun AdaFlowScreen(
     onOverlay: () -> Unit,
     onStart: () -> Unit,
     onIme: () -> Unit,
+    onContact: () -> Unit,
     onAccessibility: () -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -266,10 +268,9 @@ private fun AdaFlowScreen(
                         "حمید صیدی",
                         color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold
                     )
-                    Text(
-                        "تماس با من",
-                        color = Accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold
-                    )
+                    TextButton(onClick = onContact, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)) {
+                        Text("تماس با من · thefreetux@gmail.com", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
                     Text(
                         "کاملاً روی گوشی · بدون ارسال صدا به اینترنت",
                         color = Muted, fontSize = 10.sp, textAlign = TextAlign.Center
