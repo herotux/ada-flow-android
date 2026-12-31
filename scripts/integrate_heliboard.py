@@ -134,9 +134,9 @@ manifest_path.write_text(manifest, encoding="utf-8")
 # Keep Ada Flow's accessibility description in a dedicated values resource.
 ada_values = hb_app / "src/main/res/values/ada_flow_strings.xml"
 ada_values.write_text(
-    '<resources>\\n'
-    '    <string name="accessibility_description">Allow Ada Flow to insert dictated text into the focused field.</string>\\n'
-    '</resources>\\n',
+    '<resources>\n'
+    '    <string name="accessibility_description">Allow Ada Flow to insert dictated text into the focused field.</string>\n'
+    '</resources>\n',
     encoding="utf-8"
 )
 
