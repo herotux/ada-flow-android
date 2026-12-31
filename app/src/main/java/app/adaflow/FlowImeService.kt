@@ -6,6 +6,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
@@ -31,8 +32,11 @@ class FlowImeService : InputMethodService() {
     private fun buildKeyboard(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(8, 9, 8, 8)
+            gravity = Gravity.FILL
+            setPadding(dp(8), dp(8), dp(8), dp(7))
             setBackgroundColor(Color.rgb(19, 24, 34))
+            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(304))
+            minimumHeight = dp(304)
         }
         keyboardRoot = root
 
@@ -47,19 +51,19 @@ class FlowImeService : InputMethodService() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(8, 0, 4, 0)
         }
-        top.addView(status, LinearLayout.LayoutParams(0, 38, 1f))
+        top.addView(status, LinearLayout.LayoutParams(0, dp(44), 1f))
         val languageButton = keyButton(if (keyboardLanguage == "fa") "🌐 EN" else "🌐 فا", 11f, false) {
             keyboardLanguage = if (keyboardLanguage == "fa") "en" else "fa"
             shifted = false
             numericMode = false
             rebuildKeyboard()
         }
-        top.addView(languageButton, LinearLayout.LayoutParams(58, 38))
+        top.addView(languageButton, LinearLayout.LayoutParams(dp(64), dp(44)))
         micButton = keyButton(if (listening) "■" else "🎙", 17f, true) {
             if (listening) stopDictation() else startDictation()
             micButton?.text = if (listening) "■" else "🎙"
         }
-        top.addView(micButton, LinearLayout.LayoutParams(48, 38))
+        top.addView(micButton, LinearLayout.LayoutParams(dp(52), dp(44)))
         root.addView(top)
 
         val rows = if (numericMode) {
@@ -99,8 +103,8 @@ class FlowImeService : InputMethodService() {
                     }
                 }
                 val weight = if (key == "⇧" || key == "⌫") 1.35f else 1f
-                line.addView(button, LinearLayout.LayoutParams(0, 47, weight).apply {
-                    setMargins(2, 3, 2, 3)
+                line.addView(button, LinearLayout.LayoutParams(0, dp(54), weight).apply {
+                    setMargins(dp(2), dp(3), dp(2), dp(3))
                 })
             }
             root.addView(line)
@@ -112,7 +116,7 @@ class FlowImeService : InputMethodService() {
         }
         fun bottomKey(label: String, weight: Float, action: () -> Unit) {
             val button = keyButton(label, 13f, label == "فاصله") { action() }
-            bottom.addView(button, LinearLayout.LayoutParams(0, 48, weight).apply { setMargins(2, 3, 2, 2) })
+            bottom.addView(button, LinearLayout.LayoutParams(0, dp(54), weight).apply { setMargins(dp(2), dp(3), dp(2), dp(2)) })
         }
         bottomKey("،", 0.8f) { currentInputConnection?.commitText(if (keyboardLanguage == "fa") "،" else ",", 1) }
         bottomKey(if (numericMode) "ABC" else "?123", 0.9f) { numericMode = !numericMode; rebuildKeyboard() }
@@ -122,6 +126,8 @@ class FlowImeService : InputMethodService() {
         root.addView(bottom)
         return root
     }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
 
     private fun keyButton(label: String, size: Float, primary: Boolean, action: () -> Unit): Button {
         return Button(this).apply {
@@ -139,7 +145,7 @@ class FlowImeService : InputMethodService() {
             minimumWidth = 0
             minHeight = 0
             minimumHeight = 0
-            setPadding(0, 0, 0, 0)
+            setPadding(dp(2), dp(2), dp(2), dp(2))
             setOnClickListener { action() }
         }
     }
