@@ -60,9 +60,12 @@ class FlowImeService : InputMethodService() {
         capture = TinyAsrCapture(
             context = this,
             onStatus = { status?.text = it },
-            onPartial = { status?.text = it.takeLast(160) },
+            onPartial = { text ->
+                FlowImeService.updateComposingText(text)
+                status?.text = text.takeLast(160)
+            },
             onFinished = { text ->
-                TextOutput.insert(this, text)
+                FlowImeService.commitComposingText(text)
                 status?.text = "متن وارد شد"
                 listening = false
                 capture = null
@@ -104,6 +107,15 @@ class FlowImeService : InputMethodService() {
 
     companion object {
         @Volatile private var active: FlowImeService? = null
+        fun updateComposingText(text: String): Boolean {
+            val service = active?.takeIf { it.inputActive } ?: return false
+            return service.currentInputConnection?.setComposingText(text, 1) ?: false
+        }
+        fun commitComposingText(text: String): Boolean {
+            val service = active?.takeIf { it.inputActive } ?: return false
+            val connection = service.currentInputConnection ?: return false
+            return connection.commitText(text, 1)
+        }
         fun commitToCurrentField(text: String): Boolean {
             val service = active?.takeIf { it.inputActive } ?: return false
             return service.currentInputConnection?.commitText(text, 1) ?: false
