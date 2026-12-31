@@ -60,7 +60,7 @@ private val AppTypography = Typography().let { base ->
         labelMedium = base.labelMedium.copy(fontFamily = Vazirmatn),
         labelSmall = base.labelSmall.copy(fontFamily = Vazirmatn)
     )
-)
+}
 
 class MainActivity : ComponentActivity() {
     private var startAfterMicPermission = false
