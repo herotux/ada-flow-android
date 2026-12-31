@@ -88,7 +88,7 @@ class VoiceOverlayService : Service() {
             setTextColor(-1)
             maxWidth = 210
         }
-        root.addView(orb, LinearLayout.LayoutParams(68, 68))
+        root.addView(orb!!, LinearLayout.LayoutParams(68, 68))
         root.addView(status, LinearLayout.LayoutParams(170, -2))
 
         var downX = 0f
@@ -222,7 +222,7 @@ class VoiceOverlayService : Service() {
                 if (isListening) 0xFF6558D9.toInt() else 0xFF5145B8.toInt(), Shader.TileMode.CLAMP)
             canvas.drawCircle(cx, cy, base * (if (isListening) 1f + .035f * kotlin.math.sin(phase * Math.PI * 2).toFloat() else 1f), paint)
             paint.shader = null
-            paint.color = 0x332FFFFFF
+            paint.color = 0x33FFFFFF
             canvas.drawCircle(cx, cy, base * .78f, paint)
             paint.color = android.graphics.Color.WHITE
             paint.style = Paint.Style.STROKE
