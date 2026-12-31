@@ -24,6 +24,8 @@ class FlowImeService : InputMethodService() {
     private var keyboardLanguage = "fa"
     private var shifted = false
     private var numericMode = false
+    private val vazirmatnRegular by lazy { resources.getFont(R.font.vazirmatn_regular) }
+    private val vazirmatnBold by lazy { resources.getFont(R.font.vazirmatn_bold) }
 
     override fun onCreateInputView(): View {
         return buildKeyboard()
@@ -48,6 +50,7 @@ class FlowImeService : InputMethodService() {
             text = if (listening) "در حال شنیدن…" else "Ada Flow"
             setTextColor(Color.rgb(218, 221, 235))
             textSize = 12f
+            typeface = vazirmatnRegular
             gravity = Gravity.CENTER_VERTICAL
             setPadding(8, 0, 4, 0)
         }
@@ -134,7 +137,7 @@ class FlowImeService : InputMethodService() {
             text = label
             textSize = size
             isAllCaps = false
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = vazirmatnBold
             setTextColor(if (primary) Color.WHITE else Color.rgb(239, 240, 248))
             background = GradientDrawable().apply {
                 cornerRadius = if (primary) 14f else 9f
