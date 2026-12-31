@@ -126,10 +126,13 @@ class VoiceOverlayService : Service() {
         capture = TinyAsrCapture(
             context = this,
             onStatus = { status?.text = it },
-            onPartial = { status?.text = it.takeLast(120) },
+            onPartial = { text ->
+                TextOutput.updateLive(this, text)
+                status?.text = text.takeLast(120)
+            },
             onFinished = { text ->
                 listening = false
-                TextOutput.insert(this, text)
+                if (!TextOutput.finishLive(this, text)) TextOutput.insert(this, text)
                 status?.text = "متن درج شد"
                 capture = null
             },
