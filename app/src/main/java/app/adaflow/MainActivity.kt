@@ -230,7 +230,7 @@ private fun AdaFlowScreen(
                                         modelReady = true
                                         modelStatus = "مدل فارسی و انگلیسی نصب شد؛ از این به بعد آفلاین است."
                                     } catch (e: Exception) {
-                                        modelStatus = "نصب ناموفق: \${e.message ?: "خطای نامشخص"}"
+                                        modelStatus = "نصب ناموفق: " + (e.message ?: "خطای نامشخص")
                                     } finally { installing = false }
                                 }
                             },
