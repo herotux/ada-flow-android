@@ -40,7 +40,7 @@ jobs:
       - name: Download HeliBoard source
         run: |
           mkdir -p work/HeliBoard
-          curl -fL https://github.com/HeliBorg/HeliBoard/archive/refs/tags/v4.3-beta2.tar.gz \
+          curl -fL https://github.com/HeliBorg/HeliBoard/archive/106386356f0ff5b13ab6617bca4d1cea4d9513e6.tar.gz \
             | tar -xz --strip-components=1 -C work/HeliBoard
 
       - name: Build TinyASR and integrate Ada Flow
