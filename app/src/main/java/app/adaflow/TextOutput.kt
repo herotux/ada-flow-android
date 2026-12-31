@@ -11,9 +11,12 @@ object TextOutput {
     fun beginLive(context: Context): Boolean {
         // Lock the output route for the whole dictation session. Mixing IME and
         // Accessibility between partial and final callbacks can duplicate text.
+        // Resolve the currently focused field for every new dictation session.
+        // Prefer the active window's editable node: an IME connection can briefly
+        // remain alive while Android is switching between applications.
         target = when {
-            FlowImeService.hasActiveInput() -> Target.IME
             FlowAccessibilityService.beginLive() -> Target.ACCESSIBILITY
+            FlowImeService.hasActiveInput() -> Target.IME
             else -> Target.NONE
         }
         return target != Target.NONE
