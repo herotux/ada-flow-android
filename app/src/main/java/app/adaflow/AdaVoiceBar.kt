@@ -41,7 +41,7 @@ class AdaVoiceBar(private val ime: LatinIME) {
             text = "🎙 دیکته"
             isAllCaps = false
             textSize = 12f
-            setOnClickListener { if (capture == null) start() else stop() }
+            setOnClickListener { if (capture == null) start() else stopCapture() }
         }
         strip.addView(status, LinearLayout.LayoutParams(0, dp(42), 1f))
         strip.addView(button, LinearLayout.LayoutParams(dp(112), dp(42)))
@@ -95,7 +95,7 @@ class AdaVoiceBar(private val ime: LatinIME) {
         ).also { it.start(FlowPrefs.language(ime)) }
     }
 
-    private fun stop() {
+    private fun stopCapture() {
         button?.text = "در حال پایان…"
         status?.text = "در حال نهایی‌سازی متن…"
         capture?.stop()
