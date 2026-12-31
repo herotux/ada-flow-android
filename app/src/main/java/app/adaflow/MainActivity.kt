@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
                 },
                 onStart = { startOverlay() },
                 onIme = { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
+                onKeyboardSettings = { startActivity(Intent(this, helium314.keyboard.settings.SettingsActivity::class.java)) },
                 onAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
             )
         }
@@ -70,6 +71,7 @@ private fun AdaFlowScreen(
     onOverlay: () -> Unit,
     onStart: () -> Unit,
     onIme: () -> Unit,
+    onKeyboardSettings: () -> Unit,
     onAccessibility: () -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -150,7 +152,8 @@ private fun AdaFlowScreen(
                 Text("راه‌اندازی", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 SetupAction("مجوز میکروفون", "برای دریافت صدای گفتار", Icons.Default.Mic, onMic)
                 SetupAction("فعال‌سازی دکمه شناور", "نمایش روی برنامه‌های دیگر", Icons.Default.Layers, onOverlay)
-                SetupAction("فعال‌سازی کیبورد Ada Flow", "برای درج مستقیم متن با کیبورد اختصاصی", Icons.Default.Keyboard, onIme)
+                SetupAction("فعال‌سازی کیبورد Ada Flow", "برای تایپ فارسی و انگلیسی و دیکتهٔ زنده", Icons.Default.Keyboard, onIme)
+                SetupAction("تنظیم زبان‌های کیبورد", "فعال‌سازی فارسی و English، پیشنهاد واژه و چیدمان", Icons.Default.Settings, onKeyboardSettings)
                 SetupAction("دسترسی درج متن در برنامه‌ها", "برای چسباندن متن در فیلد فعال هنگام استفاده از کیبورد دیگر", Icons.Default.Settings, onAccessibility)
                 Button(
                     onClick = onStart,
