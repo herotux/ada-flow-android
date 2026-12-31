@@ -5,6 +5,15 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
 import android.graphics.PixelFormat
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.LinearGradient
+import android.graphics.Shader
+import android.animation.ValueAnimator
+import android.graphics.drawable.GradientDrawable
+import android.view.animation.LinearInterpolator
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
@@ -21,6 +30,7 @@ class VoiceOverlayService : Service() {
     private lateinit var windowManager: WindowManager
     private var bubble: LinearLayout? = null
     private var status: TextView? = null
+    private var orb: MicOrbView? = null
     private var capture: TinyAsrCapture? = null
     private var listening = false
 
@@ -57,14 +67,19 @@ class VoiceOverlayService : Service() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(12, 10, 12, 10)
-            setBackgroundColor(0xEE202938.toInt())
+            setPadding(12, 12, 12, 12)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xF5263042.toInt(), 0xF5101725.toInt())
+            ).apply {
+                cornerRadius = 28f
+                setStroke(1, 0x665F75A0)
+            }
+            elevation = 18f
         }
-        val mic = TextView(this).apply {
-            text = "🎙"
-            textSize = 25f
-            gravity = Gravity.CENTER
-            setTextColor(-1)
+        orb = MicOrbView().apply {
+            contentDescription = "شروع یا توقف دیکته صوتی"
+            isListening = listening
         }
         status = TextView(this).apply {
             text = "Ada Flow"
@@ -73,7 +88,7 @@ class VoiceOverlayService : Service() {
             setTextColor(-1)
             maxWidth = 210
         }
-        root.addView(mic, LinearLayout.LayoutParams(58, 48))
+        root.addView(orb, LinearLayout.LayoutParams(68, 68))
         root.addView(status, LinearLayout.LayoutParams(170, -2))
 
         var downX = 0f
@@ -122,6 +137,7 @@ class VoiceOverlayService : Service() {
             return
         }
         listening = true
+        orb?.isListening = true
         status?.text = "در حال شروع…"
         capture = TinyAsrCapture(
             context = this,
@@ -132,12 +148,14 @@ class VoiceOverlayService : Service() {
             },
             onFinished = { text ->
                 listening = false
+                orb?.isListening = false
                 if (!TextOutput.finishLive(this, text)) TextOutput.insert(this, text)
                 status?.text = "متن درج شد"
                 capture = null
             },
             onError = { message ->
                 listening = false
+                orb?.isListening = false
                 status?.text = message.take(90)
                 Toast.makeText(this, message, Toast.LENGTH_LONG).show()
                 capture = null
@@ -147,6 +165,7 @@ class VoiceOverlayService : Service() {
 
     private fun stopListening() {
         listening = false
+        orb?.isListening = false
         capture?.stop()
         status?.text = "در حال نهایی‌سازی…"
     }
@@ -158,4 +177,82 @@ class VoiceOverlayService : Service() {
         super.onDestroy()
     }
     override fun onBind(intent: Intent?): IBinder? = null
+
+    private inner class MicOrbView : View(this@VoiceOverlayService) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private var phase = 0f
+        private var animator: ValueAnimator? = null
+        var isListening: Boolean = false
+            set(value) {
+                field = value
+                animator?.cancel()
+                animator = null
+                if (value) {
+                    animator = ValueAnimator.ofFloat(0f, 1f).apply {
+                        duration = 1150
+                        repeatCount = ValueAnimator.INFINITE
+                        interpolator = LinearInterpolator()
+                        addUpdateListener {
+                            phase = it.animatedValue as Float
+                            invalidate()
+                        }
+                        start()
+                    }
+                }
+                invalidate()
+            }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val cx = width / 2f
+            val cy = height / 2f
+            val base = width.coerceAtMost(height) * .43f
+            if (isListening) {
+                for (i in 0..2) {
+                    val t = (phase + i / 3f) % 1f
+                    paint.style = Paint.Style.STROKE
+                    paint.strokeWidth = 1.5f
+                    paint.color = 0x665DDAFF
+                    canvas.drawCircle(cx, cy, base * (.72f + t * .62f), paint)
+                }
+            }
+            paint.style = Paint.Style.FILL
+            paint.shader = LinearGradient(0f, cy - base, width.toFloat(), cy + base,
+                if (isListening) 0xFF25C6D8.toInt() else 0xFF8B7CFF.toInt(),
+                if (isListening) 0xFF6558D9.toInt() else 0xFF5145B8.toInt(), Shader.TileMode.CLAMP)
+            canvas.drawCircle(cx, cy, base * (if (isListening) 1f + .035f * kotlin.math.sin(phase * Math.PI * 2).toFloat() else 1f), paint)
+            paint.shader = null
+            paint.color = 0x332FFFFFF
+            canvas.drawCircle(cx, cy, base * .78f, paint)
+            paint.color = android.graphics.Color.WHITE
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 3.2f
+            val capsule = RectF(cx - 6f, cy - 17f, cx + 6f, cy + 8f)
+            canvas.drawRoundRect(capsule, 7f, 7f, paint)
+            val path = Path().apply {
+                moveTo(cx - 12f, cy - 1f)
+                lineTo(cx - 12f, cy + 3f)
+                cubicTo(cx - 12f, cy + 19f, cx + 12f, cy + 19f, cx + 12f, cy + 3f)
+                lineTo(cx + 12f, cy - 1f)
+                moveTo(cx, cy + 16f)
+                lineTo(cx, cy + 22f)
+            }
+            canvas.drawPath(path, paint)
+            if (isListening) {
+                paint.style = Paint.Style.FILL
+                paint.color = 0xFFBDFBFF.toInt()
+                for (i in 0..4) {
+                    val h = 5f + kotlin.math.abs(kotlin.math.sin((phase * 6.28 + i * .9))).toFloat() * 12f
+                    canvas.drawRoundRect(cx - 22f + i * 11f, cy + base + 8f - h,
+                        cx - 18f + i * 11f, cy + base + 8f, 3f, 3f, paint)
+                }
+            }
+        }
+
+        override fun onDetachedFromWindow() {
+            animator?.cancel()
+            animator = null
+            super.onDetachedFromWindow()
+        }
+    }
 }
