@@ -42,6 +42,25 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.launch
 
 private val Vazirmatn = FontFamily(Font(R.font.vazirmatn_regular, FontWeight.Normal), Font(R.font.vazirmatn_bold, FontWeight.Bold))
+private val AppTypography = Typography().let { base ->
+    base.copy(
+        displayLarge = base.displayLarge.copy(fontFamily = Vazirmatn),
+        displayMedium = base.displayMedium.copy(fontFamily = Vazirmatn),
+        displaySmall = base.displaySmall.copy(fontFamily = Vazirmatn),
+        headlineLarge = base.headlineLarge.copy(fontFamily = Vazirmatn),
+        headlineMedium = base.headlineMedium.copy(fontFamily = Vazirmatn),
+        headlineSmall = base.headlineSmall.copy(fontFamily = Vazirmatn),
+        titleLarge = base.titleLarge.copy(fontFamily = Vazirmatn),
+        titleMedium = base.titleMedium.copy(fontFamily = Vazirmatn),
+        titleSmall = base.titleSmall.copy(fontFamily = Vazirmatn),
+        bodyLarge = base.bodyLarge.copy(fontFamily = Vazirmatn),
+        bodyMedium = base.bodyMedium.copy(fontFamily = Vazirmatn),
+        bodySmall = base.bodySmall.copy(fontFamily = Vazirmatn),
+        labelLarge = base.labelLarge.copy(fontFamily = Vazirmatn),
+        labelMedium = base.labelMedium.copy(fontFamily = Vazirmatn),
+        labelSmall = base.labelSmall.copy(fontFamily = Vazirmatn)
+    )
+)
 
 class MainActivity : ComponentActivity() {
     private var startAfterMicPermission = false
@@ -123,7 +142,7 @@ private fun AdaFlowScreen(
     val scheme = if (darkMode) darkColorScheme(primary=accent,onPrimary=Color.White,background=canvas,surface=surface,onSurface=ink,onBackground=ink)
         else lightColorScheme(primary=accent,onPrimary=Color.White,background=canvas,surface=surface,onSurface=ink,onBackground=ink)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-    MaterialTheme(colorScheme=scheme, typography=Typography(defaultFontFamily=Vazirmatn)) {
+    MaterialTheme(colorScheme=scheme, typography=AppTypography) {
         Surface(Modifier.fillMaxSize(), color = canvas) {
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp),
