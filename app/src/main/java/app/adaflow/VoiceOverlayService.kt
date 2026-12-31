@@ -151,8 +151,13 @@ class VoiceOverlayService : Service() {
             onFinished = { text ->
                 listening = false
                 orb?.isListening = false
-                if (!TextOutput.finishLive(this, text)) TextOutput.insert(this, text)
-                status?.text = "متن درج شد"
+                if (text.isBlank()) {
+                    TextOutput.finishLive(this, "")
+                    status?.text = "گفتاری تشخیص داده نشد"
+                } else {
+                    if (!TextOutput.finishLive(this, text)) TextOutput.insert(this, text)
+                    status?.text = "متن درج شد"
+                }
                 capture = null
             },
             onError = { message ->
