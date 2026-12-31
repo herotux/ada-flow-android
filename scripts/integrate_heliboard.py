@@ -131,15 +131,14 @@ if 'android:name="app.adaflow.MainActivity"' not in manifest:
     manifest = manifest.replace("    </application>", activity_and_services + "    </application>")
 manifest_path.write_text(manifest, encoding="utf-8")
 
-# The copied accessibility-service XML references this localized description.
-strings_path = hb_app / "src/main/res/values/strings.xml"
-strings = strings_path.read_text(encoding="utf-8")
-if 'name="accessibility_description"' not in strings:
-    strings = strings.replace(
-        "</resources>",
-        '    <string name="accessibility_description">Allow Ada Flow to insert dictated text into the focused field.</string>\n</resources>'
-    )
-    strings_path.write_text(strings, encoding="utf-8")
+# Keep Ada Flow's accessibility description in a dedicated values resource.
+ada_values = hb_app / "src/main/res/values/ada_flow_strings.xml"
+ada_values.write_text(
+    '<resources>\\n'
+    '    <string name="accessibility_description">Allow Ada Flow to insert dictated text into the focused field.</string>\\n'
+    '</resources>\\n',
+    encoding="utf-8"
+)
 
 # Rebrand the package while keeping HeliBoard's namespace and resources intact.
 gradle_path = hb_app / "build.gradle.kts"
