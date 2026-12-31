@@ -4,6 +4,9 @@ import android.inputmethodservice.InputMethodService
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
+import android.content.res.Configuration
+import android.view.MotionEvent
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -79,7 +82,7 @@ class FlowImeService : InputMethodService() {
             listOf(
                 listOf("ض","ص","ث","ق","ف","غ","ع","ه","خ","ح","ج","چ"),
                 listOf("ش","س","ی","ب","ل","ا","ت","ن","م","ک","گ"),
-                listOf("ظ","ط","ز","ر","ذ","د","ئ","و","پ"),
+                listOf("ظ","ط","ز","ر","ذ","د","ئ","و","پ","⌫"),
             )
         } else {
             listOf(
@@ -133,23 +136,50 @@ class FlowImeService : InputMethodService() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
 
     private fun keyButton(label: String, size: Float, primary: Boolean, action: () -> Unit): Button {
+        val dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val normal = if (primary) Color.rgb(0, 132, 116)
+            else if (dark) Color.rgb(65, 69, 77) else Color.rgb(250, 250, 252)
+        val pressed = if (primary) Color.rgb(0, 105, 94)
+            else if (dark) Color.rgb(105, 112, 124) else Color.rgb(218, 226, 235)
+        val normalText = if (primary || dark) Color.WHITE else Color.rgb(35, 39, 45)
+        val states = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), GradientDrawable().apply {
+                cornerRadius = dp(8).toFloat()
+                setColor(pressed)
+                setStroke(dp(2), if (dark) Color.rgb(170, 210, 205) else Color.rgb(0, 132, 116))
+            })
+            addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply {
+                cornerRadius = dp(8).toFloat()
+                setColor(pressed)
+                setStroke(dp(2), if (dark) Color.WHITE else Color.rgb(0, 110, 100))
+            })
+            addState(intArrayOf(), GradientDrawable().apply {
+                cornerRadius = dp(8).toFloat()
+                setColor(normal)
+                if (!primary) setStroke(dp(1), if (dark) Color.rgb(83, 88, 98) else Color.rgb(225, 228, 233))
+            })
+        }
         return Button(this).apply {
             text = label
             textSize = size
             isAllCaps = false
             typeface = vazirmatnBold
-            setTextColor(if (primary) Color.WHITE else Color.rgb(239, 240, 248))
-            background = GradientDrawable().apply {
-                cornerRadius = if (primary) 14f else 9f
-                setColor(if (primary) Color.rgb(101, 86, 221) else Color.rgb(48, 56, 72))
-                if (!primary) setStroke(1, Color.rgb(65, 73, 91))
-            }
+            setTextColor(normalText)
+            background = states
+            backgroundTintList = null
             minWidth = 0
             minimumWidth = 0
             minHeight = 0
             minimumHeight = 0
+            stateListAnimator = null
+            elevation = dp(if (primary) 2 else 1).toFloat()
             setPadding(dp(2), dp(2), dp(2), dp(2))
-            setOnClickListener { action() }
+            isFocusable = true
+            isSoundEffectsEnabled = true
+            setOnClickListener {
+                performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                action()
+            }
         }
     }
 
