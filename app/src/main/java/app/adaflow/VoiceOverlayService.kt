@@ -139,6 +139,8 @@ class VoiceOverlayService : Service() {
         listening = true
         orb?.isListening = true
         status?.text = "در حال شروع…"
+        // Snapshot the currently focused field before the microphone starts.
+        TextOutput.beginLive(this)
         capture = TinyAsrCapture(
             context = this,
             onStatus = { status?.text = it },
