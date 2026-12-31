@@ -107,6 +107,8 @@ class FlowImeService : InputMethodService() {
 
     companion object {
         @Volatile private var active: FlowImeService? = null
+        fun hasActiveInput(): Boolean = active?.let { it.inputActive && it.currentInputConnection != null } == true
+
         fun updateComposingText(text: String): Boolean {
             val service = active?.takeIf { it.inputActive } ?: return false
             return service.currentInputConnection?.setComposingText(text, 1) ?: false
