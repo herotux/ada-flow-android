@@ -28,9 +28,14 @@ class FlowAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return false
         val target = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
         if (!target.isEditable || !target.isFocused) return false
-        val value = target.text?.toString() ?: ""
-        val start = target.textSelectionStart.takeIf { it >= 0 } ?: value.length
-        val end = target.textSelectionEnd.takeIf { it >= 0 } ?: start
+        // Accessibility providers may expose the placeholder/hint as node.text.
+        // Never treat that presentation text as user-entered content.
+        val nodeText = target.text?.toString().orEmpty()
+        val hintText = target.hintText?.toString().orEmpty()
+        val showingHint = android.os.Build.VERSION.SDK_INT >= 26 && target.isShowingHintText
+        val value = if (showingHint || (hintText.isNotEmpty() && nodeText == hintText)) "" else nodeText
+        val start = if (value.isEmpty()) 0 else target.textSelectionStart.takeIf { it >= 0 } ?: value.length
+        val end = if (value.isEmpty()) 0 else target.textSelectionEnd.takeIf { it >= 0 } ?: start
         sessionNode = AccessibilityNodeInfo.obtain(target)
         originalText = value
         insertStart = start.coerceIn(0, value.length)
