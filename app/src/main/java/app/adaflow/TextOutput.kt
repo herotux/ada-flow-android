@@ -4,14 +4,40 @@ import android.content.Context
 import android.widget.Toast
 
 object TextOutput {
-    fun beginLive(context: Context): Boolean =
-        FlowAccessibilityService.beginLive()
+    private enum class Target { NONE, IME, ACCESSIBILITY }
+    @Volatile private var target = Target.NONE
 
-    fun updateLive(context: Context, text: String): Boolean =
-        FlowImeService.updateComposingText(text) || FlowAccessibilityService.updateLive(text)
+    @Synchronized
+    fun beginLive(context: Context): Boolean {
+        // Lock the output route for the whole dictation session. Mixing IME and
+        // Accessibility between partial and final callbacks can duplicate text.
+        target = when {
+            FlowImeService.hasActiveInput() -> Target.IME
+            FlowAccessibilityService.beginLive() -> Target.ACCESSIBILITY
+            else -> Target.NONE
+        }
+        return target != Target.NONE
+    }
 
-    fun finishLive(context: Context, text: String): Boolean =
-        FlowImeService.commitComposingText(text) || FlowAccessibilityService.finishLive(text)
+    fun updateLive(context: Context, text: String): Boolean {
+        if (text.isBlank()) return false
+        return when (target) {
+            Target.IME -> FlowImeService.updateComposingText(text)
+            Target.ACCESSIBILITY -> FlowAccessibilityService.updateLive(text)
+            Target.NONE -> false
+        }
+    }
+
+    @Synchronized
+    fun finishLive(context: Context, text: String): Boolean {
+        val route = target
+        target = Target.NONE
+        return when (route) {
+            Target.IME -> if (text.isBlank()) true else FlowImeService.commitComposingText(text)
+            Target.ACCESSIBILITY -> FlowAccessibilityService.finishLive(text)
+            Target.NONE -> false
+        }
+    }
 
     fun insert(context: Context, text: String) {
         if (text.isBlank()) return
