@@ -6,6 +6,10 @@ import android.content.Context
 import android.widget.Toast
 
 object TextOutput {
+    fun updateLive(context: Context, text: String): Boolean = FlowImeService.updateComposingText(text)
+
+    fun finishLive(context: Context, text: String): Boolean = FlowImeService.commitComposingText(text)
+
     fun insert(context: Context, text: String) {
         if (text.isBlank()) return
         if (FlowImeService.commitToCurrentField(text)) return
