@@ -9,11 +9,6 @@ object TextOutput {
 
     @Synchronized
     fun beginLive(context: Context): Boolean {
-        // Lock the output route for the whole dictation session. Mixing IME and
-        // Accessibility between partial and final callbacks can duplicate text.
-        // Resolve the currently focused field for every new dictation session.
-        // Prefer the active window's editable node: an IME connection can briefly
-        // remain alive while Android is switching between applications.
         target = when {
             FlowAccessibilityService.beginLive() -> Target.ACCESSIBILITY
             FlowImeService.hasActiveInput() -> Target.IME
@@ -22,12 +17,42 @@ object TextOutput {
         return target != Target.NONE
     }
 
+    @Synchronized
     fun updateLive(context: Context, text: String): Boolean {
         if (text.isBlank()) return false
-        return when (target) {
-            Target.IME -> FlowImeService.updateComposingText(text)
-            Target.ACCESSIBILITY -> FlowAccessibilityService.updateLive(text)
-            Target.NONE -> false
+        when (target) {
+            Target.IME -> {
+                if (FlowImeService.updateComposingText(text)) return true
+                // The user may have switched applications while recording.
+                // An IME connection belongs to the old editor; rebind through
+                // Accessibility to the newly focused editable field instead.
+                if (FlowAccessibilityService.beginLive()) {
+                    target = Target.ACCESSIBILITY
+                    return FlowAccessibilityService.updateLive(text)
+                }
+                return false
+            }
+            Target.ACCESSIBILITY -> {
+                if (FlowAccessibilityService.updateLive(text)) return true
+                // During an app/window transition there can be a brief interval
+                // with no focused node. Retry binding on the next partial.
+                if (FlowAccessibilityService.beginLive()) {
+                    target = Target.ACCESSIBILITY
+                    return FlowAccessibilityService.updateLive(text)
+                }
+                return false
+            }
+            Target.NONE -> {
+                if (FlowAccessibilityService.beginLive()) {
+                    target = Target.ACCESSIBILITY
+                    return FlowAccessibilityService.updateLive(text)
+                }
+                if (FlowImeService.hasActiveInput()) {
+                    target = Target.IME
+                    return FlowImeService.updateComposingText(text)
+                }
+                return false
+            }
         }
     }
 
@@ -36,9 +61,19 @@ object TextOutput {
         val route = target
         target = Target.NONE
         return when (route) {
-            Target.IME -> if (text.isBlank()) true else FlowImeService.commitComposingText(text)
+            Target.IME -> {
+                if (text.isBlank()) true
+                else if (FlowImeService.commitComposingText(text)) true
+                else if (FlowAccessibilityService.beginLive()) FlowAccessibilityService.finishLive(text)
+                else false
+            }
             Target.ACCESSIBILITY -> FlowAccessibilityService.finishLive(text)
-            Target.NONE -> false
+            Target.NONE -> {
+                if (text.isBlank()) true
+                else if (FlowAccessibilityService.beginLive()) FlowAccessibilityService.finishLive(text)
+                else if (FlowImeService.hasActiveInput()) FlowImeService.commitToCurrentField(text)
+                else false
+            }
         }
     }
 
