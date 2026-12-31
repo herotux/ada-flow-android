@@ -34,6 +34,27 @@ native_dst = hb_app / "src/main/cpp"
 native_dst.mkdir(parents=True, exist_ok=True)
 shutil.copytree(app_src / "cpp", native_dst, dirs_exist_ok=True)
 
+# Bridge dictation through HeliBoard's RichInputConnection so its composition cache
+# stays synchronized with the text field while TinyASR streams partial results.
+bridge_path = hb_app / "src/main/java/helium314/keyboard/latin/AdaVoiceBridge.kt"
+bridge_path.write_text("""package helium314.keyboard.latin
+
+/** Keeps HeliBoard's internal composing-text cache synchronized with voice input. */
+object AdaVoiceBridge {
+    @JvmStatic fun finishComposingText(ime: LatinIME) {
+        ime.mInputLogic.mConnection.finishComposingText()
+    }
+
+    @JvmStatic fun setComposingText(ime: LatinIME, text: String) {
+        ime.mInputLogic.mConnection.setComposingText(text, 1)
+    }
+
+    @JvmStatic fun commitText(ime: LatinIME, text: String) {
+        ime.mInputLogic.mConnection.commitText(text, 1)
+    }
+}
+""", encoding="utf-8")
+
 # Add the setup screen and Ada services while retaining HeliBoard's own IME.
 manifest_path = hb_app / "src/main/AndroidManifest.xml"
 manifest = manifest_path.read_text(encoding="utf-8")
